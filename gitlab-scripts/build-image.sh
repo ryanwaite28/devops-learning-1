@@ -8,10 +8,16 @@ echo "Building & Pushing Docker Image..."
 echo "Environment Variables:"
 printenv
 
-# Use stdin for a more secure and reliable login
-echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+# Fallback values if GitLab Registry isn't fully configured yet
+REGISTRY=${CI_REGISTRY:-"gitlab:5050"}
+IMAGE_NAME=${CI_REGISTRY_IMAGE:-"$REGISTRY/$CI_PROJECT_PATH"}
 
-docker build -t "$CI_REGISTRY_IMAGE:latest" .
-docker push "$CI_REGISTRY_IMAGE:latest"
+echo "Building & Pushing Docker Image to $IMAGE_NAME..."
 
-echo "Docker Image build and push completed."
+# Login using the CI Job Token
+echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$REGISTRY"
+
+docker build -t "$IMAGE_NAME:latest" .
+docker push "$IMAGE_NAME:latest"
+
+echo "Docker image built & pushed to registry success!"
