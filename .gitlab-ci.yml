@@ -35,6 +35,7 @@ run_unit_tests:
 build_docker_image:
   stage: build_image
   image: docker:latest
+  needs: ["run_unit_tests"]
   services:
     - name: docker:27-dind
       command: ["--tls=false", "--insecure-registry=gitlab:5050"]
@@ -56,8 +57,6 @@ build_docker_image:
   services:
     - name: localstack/localstack:latest
       alias: aws-local
-  dependencies:
-    - run_unit_tests
   script:
     - chmod +x ./gitlab-scripts/deploy-app.sh
     - ./gitlab-scripts/deploy-app.sh
@@ -66,9 +65,7 @@ build_docker_image:
 deploy_to_dev:
   <<: *deploy_template
   stage: deploy_dev
-  variables:
-    TARGET_ENV: dev
-    BUCKET_NAME: my-app-bucket-dev
+  needs: ["run_unit_tests", "build_docker_image"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
@@ -82,10 +79,7 @@ deploy_to_dev:
 deploy_to_qa:
   <<: *deploy_template
   stage: deploy_qa
-  needs: ["deploy_to_dev"]
-  variables:
-    TARGET_ENV: qa
-    BUCKET_NAME: my-app-bucket-qa
+  needs: ["run_unit_tests", "deploy_to_dev"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
@@ -100,10 +94,7 @@ deploy_to_qa:
 deploy_to_prod:
   <<: *deploy_template
   stage: deploy_prod
-  needs: ["deploy_to_qa"]
-  variables:
-    TARGET_ENV: prod
-    BUCKET_NAME: my-app-bucket-prod
+  needs: ["run_unit_tests", "deploy_to_qa"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
