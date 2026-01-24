@@ -12,6 +12,7 @@ cache:
 variables:
   DOCKER_HOST: tcp://docker:2375
   DOCKER_TLS_CERTDIR: ""
+  HEALTHCHECK_NODE_TIMEOUT: "60s"
 
 # --- TEST STAGE ---
 run_unit_tests:
@@ -35,7 +36,8 @@ build_docker_image:
   stage: build_image
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:27-dind
+      command: ["--tls=false"]
   script:
     - chmod +x ./gitlab-scripts/build-image.sh
     - ./gitlab-scripts/build-image.sh
