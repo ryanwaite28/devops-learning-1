@@ -37,9 +37,16 @@ build_docker_image:
   image: docker:latest
   services:
     - name: docker:27-dind
-      command: ["--tls=false"]
+      command: ["--tls=false", "--insecure-registry=gitlab:5050"]
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  extra_hosts:
+    - "gitlab:host.docker.internal" 
   script:
     - chmod +x ./gitlab-scripts/build-image.sh
+    # Add this line to debug if it fails again:
+    - ping -c 1 gitlab
     - ./gitlab-scripts/build-image.sh
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

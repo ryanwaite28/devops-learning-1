@@ -8,16 +8,10 @@ echo "Building & Pushing Docker Image..."
 echo "Environment Variables:"
 printenv
 
-# Fallback values if GitLab Registry isn't fully configured yet
-REGISTRY=${CI_REGISTRY:-"gitlab:5050"}
-IMAGE_NAME=${CI_REGISTRY_IMAGE:-"$REGISTRY/$CI_PROJECT_PATH"}
 
-echo "Building & Pushing Docker Image to $IMAGE_NAME..."
+echo "Logging into Registry: $CI_REGISTRY"
+echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
 
-# Login using the CI Job Token
-echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$REGISTRY"
-
-docker build -t "$IMAGE_NAME:latest" .
-docker push "$IMAGE_NAME:latest"
-
-echo "Docker image built & pushed to registry success!"
+echo "Building Image: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA .
+docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
