@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+
+  webapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: demo-app-nestjs-1
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - /app/node_modules
