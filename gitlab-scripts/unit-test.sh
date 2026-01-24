@@ -5,7 +5,7 @@ set -e
 
 echo "Running unit tests..."
 
-npm run install
+npm install
 
 npm run test
 
