@@ -35,6 +35,7 @@ run_unit_tests:
 build_docker_image:
   stage: build_image
   image: docker:latest
+  needs: ["run_unit_tests"]
   services:
     - name: docker:27-dind
       command: ["--tls=false", "--insecure-registry=gitlab:5050"]
@@ -49,71 +50,57 @@ build_docker_image:
     - if: $CI_COMMIT_BRANCH
 
 # --- DEPLOY STAGE ---
-deploy_to_dev:
-  stage: deploy_dev
+.deploy_template: &deploy_template
   image:
     name: amazon/aws-cli
     entrypoint: [""]
-  dependencies:
-    - run_unit_tests
   services:
     - name: localstack/localstack:latest
       alias: aws-local
+  script:
+    - chmod +x ./gitlab-scripts/deploy-app.sh
+    - ./gitlab-scripts/deploy-app.sh
+
+
+deploy_to_dev:
+  <<: *deploy_template
+  stage: deploy_dev
+  needs: ["run_unit_tests", "build_docker_image"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
     AWS_DEFAULT_REGION: us-east-1
     TARGET_ENV: dev
     BUCKET_NAME: my-app-bucket-dev
-  script:
-    - chmod +x ./gitlab-scripts/deploy-app.sh
-    - ./gitlab-scripts/deploy-app.sh
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
 deploy_to_qa:
+  <<: *deploy_template
   stage: deploy_qa
-  image:
-    name: amazon/aws-cli
-    entrypoint: [""]
-  dependencies:
-    - run_unit_tests
-  services:
-    - name: localstack/localstack:latest
-      alias: aws-local
+  needs: ["run_unit_tests", "deploy_to_dev"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
     AWS_DEFAULT_REGION: us-east-1
     TARGET_ENV: qa
     BUCKET_NAME: my-app-bucket-qa
-  script:
-    - chmod +x ./gitlab-scripts/deploy-app.sh
-    - ./gitlab-scripts/deploy-app.sh
   rules:
     - if: $CI_COMMIT_BRANCH == "qa"
+    - if: $CI_COMMIT_BRANCH == "main"
 
 
 deploy_to_prod:
+  <<: *deploy_template
   stage: deploy_prod
-  image:
-    name: amazon/aws-cli
-    entrypoint: [""]
-  dependencies:
-    - run_unit_tests
-  services:
-    - name: localstack/localstack:latest
-      alias: aws-local
+  needs: ["run_unit_tests", "deploy_to_qa"]
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
     AWS_DEFAULT_REGION: us-east-1
     TARGET_ENV: prod
     BUCKET_NAME: my-app-bucket-prod
-  script:
-    - chmod +x ./gitlab-scripts/deploy-app.sh
-    - ./gitlab-scripts/deploy-app.sh
   rules:
     - if: $CI_COMMIT_BRANCH == "main"                # Only run on the 'main' branch
       when: manual                                   # Optional: adds a 'Play' button in UI
