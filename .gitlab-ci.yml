@@ -51,7 +51,9 @@ build_docker_image:
 # --- DEPLOY STAGE ---
 deploy_to_dev:
   stage: deploy_dev
-  image: amazon/aws-cli
+  image:
+    name: amazon/aws-cli
+    entrypoint: [""]
   dependencies:
     - run_unit_tests
   services:
@@ -72,7 +74,9 @@ deploy_to_dev:
 
 deploy_to_qa:
   stage: deploy_qa
-  image: amazon/aws-cli
+  image:
+    name: amazon/aws-cli
+    entrypoint: [""]
   dependencies:
     - run_unit_tests
   services:
@@ -93,7 +97,9 @@ deploy_to_qa:
 
 deploy_to_prod:
   stage: deploy_prod
-  image: amazon/aws-cli
+  image:
+    name: amazon/aws-cli
+    entrypoint: [""]
   dependencies:
     - run_unit_tests
   services:
