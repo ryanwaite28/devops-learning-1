@@ -41,8 +41,6 @@ build_docker_image:
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
-  extra_hosts:
-    - "gitlab:host.docker.internal" 
   script:
     - chmod +x ./gitlab-scripts/build-image.sh
     # Add this line to debug if it fails again:
