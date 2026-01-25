@@ -1,3 +1,19 @@
+stages:
+  - unit_test
+  - build_image
+  - deploy_dev
+  - deploy_qa
+  - deploy_prod
+
+cache:
+  paths:
+    - node_modules/
+    
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  HEALTHCHECK_NODE_TIMEOUT: "60s"
+
 # --- TEST STAGE ---
 run_unit_tests:
   stage: unit_test
