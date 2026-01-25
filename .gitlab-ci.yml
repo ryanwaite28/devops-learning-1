@@ -28,9 +28,7 @@ run_unit_tests:
     reports:
       junit: junit.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-    - if: $CI_COMMIT_BRANCH == "qa"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" # Run on MRs
 
 # --- BUILD STAGE ---
 build_docker_image:
@@ -48,8 +46,6 @@ build_docker_image:
     - ./gitlab-scripts/build-image.sh
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-    - if: $CI_COMMIT_BRANCH == "qa"
 
 # --- DEPLOY STAGE ---
 .deploy_template: &deploy_template
@@ -73,6 +69,17 @@ deploy_to_dev:
     AWS_DEFAULT_REGION: us-east-1
     TARGET_ENV: dev
     BUCKET_NAME: my-app-bucket-dev
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# Cleanup job that only runs if Dev deployment fails
+cleanup_dev:
+  stage: deploy_dev
+  image: amazon/aws-cli
+  needs: ["deploy_to_dev"]
+  when: on_failure
+  script:
+    - aws --endpoint-url=http://aws-local:4566 s3 rb s3://my-app-bucket-dev --force
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
