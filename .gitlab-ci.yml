@@ -26,7 +26,7 @@ run_unit_tests:
     paths:
       - ./dist
     reports:
-      junit: junit.xml # Optional: displays test results in GitLab UI
+      junit: junit.xml
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" # Run on MRs
 
@@ -92,12 +92,17 @@ cleanup_dev:
   script:
     - aws --endpoint-url=http://aws-local:4566 s3 rb s3://my-app-bucket-dev --force
   rules:
-    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 deploy_to_qa:
   <<: *deploy_template
   stage: deploy_qa
-  needs: ["run_unit_tests", "deploy_to_dev"]
+  # Added optional: true because these might not exist on a direct branch push
+  needs: 
+    - job: "run_unit_tests"
+      optional: true
+    - job: "deploy_to_dev"
+      optional: true
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
@@ -111,7 +116,11 @@ deploy_to_qa:
 deploy_to_prod:
   <<: *deploy_template
   stage: deploy_prod
-  needs: ["run_unit_tests", "deploy_to_qa"]
+  needs: 
+    - job: "run_unit_tests"
+      optional: true
+    - job: "deploy_to_qa"
+      optional: true
   variables:
     AWS_ACCESS_KEY_ID: test
     AWS_SECRET_ACCESS_KEY: test
