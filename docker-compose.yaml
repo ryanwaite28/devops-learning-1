@@ -14,3 +14,125 @@ services:
       - NODE_ENV=development
     volumes:
       - /app/node_modules
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    restart: always
+    environment:
+       MP_DATA_FILE: /data/mailpit.db # Persist emails across restarts
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - gitlab-network-1
+    volumes:
+      - mailpit-data:/data
+  
+  gitlab:
+    image: gitlab/gitlab-ce:latest
+    container_name: gitlab
+    restart: always
+    # Add this line to your /etc/hosts file:
+    # 127.0.0.1   gitlab.local
+    hostname: gitlab.local
+    environment:
+      # GITLAB_ROOT_PASSWORD=yourpassword # Optionally set the root password here if you'd like, just make sure it's a secure one
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://gitlab'
+        nginx['listen_port'] = 80
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+        gitlab_rails['smtp_enable'] = true
+        gitlab_rails['smtp_address'] = "mailpit"
+        gitlab_rails['smtp_port'] = 1025
+        gitlab_rails['smtp_domain'] = "gitlab.local"
+        gitlab_rails['smtp_authentication'] = "plain"
+        gitlab_rails['smtp_enable_starttls_auto'] = false
+        gitlab_rails['smtp_tls'] = false
+
+        registry_external_url 'http://gitlab:5050'
+        gitlab_rails['registry_enabled'] = true
+    ports:
+      - "8000:80"
+      - "2222:22"
+      - "8443:443"
+      - "5050:5050"
+    networks:
+      - gitlab-network-1
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+    shm_size: '256m'
+    depends_on:
+      - mailpit
+      - localstack
+    # once gitlab is running, you can access it at http://gitlab.local:8000 (or localhost:8000) - will take a few minutes to initialize
+    # default username is "root" and you will be prompted to set a password on first login
+    # use this command to get the initial root password:
+    # docker exec -it gitlab grep 'Password:' /etc/gitlab/initial_root_password
+
+  gitlab-runner:
+    image: gitlab/gitlab-runner:latest
+    container_name: gitlab-runner
+    restart: always
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gitlab-runner-config:/etc/gitlab-runner
+    networks:
+      - gitlab-network-1
+    depends_on:
+      - gitlab
+    
+    environment:
+      ### Use these environment variables to automatically register the runner on startup
+      
+      CI_SERVER_URL: "http://gitlab" # since both containers are on the same Docker network
+      CLONE_URL: "http://gitlab" # since both containers are on the same Docker network
+      
+      # Replace "YOUR_REGISTRATION_TOKEN" with your actual token
+      # to get the token, go to GitLab UI > Admin Area > Overview > Runners
+      # then create a new runner. Once created, copy the registration token to here
+      RUNNER_REGISTRATION_TOKEN: "YOUR_REGISTRATION_TOKEN" 
+      
+      RUNNER_NAME: "My Docker Compose Runner"
+      RUNNER_EXECUTOR: "docker"
+      RUNNER_DOCKER_IMAGE: "docker:stable" # Default image for jobs
+      RUNNER_DOCKER_PRIVILEGED: "true" # Required for DinD
+      # Disable TLS cert requirement for DinD communication
+      DOCKER_TLS_CERTDIR: "" 
+    # Use 'command' to register the runner non-interactively
+    command: register --non-interactive --url ${CI_SERVER_URL} --registration-token ${RUNNER_REGISTRATION_TOKEN} --executor ${RUNNER_EXECUTOR} --docker-image ${RUNNER_DOCKER_IMAGE} --description ${RUNNER_NAME} --docker-privileged=${RUNNER_DOCKER_PRIVILEGED}
+    # Or, you can comment out the command and run this after you've gotten the registration token from GitLab UI:
+    # docker exec -it gitlab-runner gitlab-runner register
+
+  # --- NEW: LocalStack Service ---
+  localstack:
+    # The example deploys to an S3 bucket, but can also be adapted to deploy to other AWS services supported by LocalStack, such as ec2, lambda, dynamodb, etc.
+    image: localstack/localstack:latest
+    container_name: localstack
+    ports:
+      - "4566:4566"            # LocalStack Edge Proxy (All AWS services)
+    environment:
+      - DEBUG=1
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - PERSISTENCE=1          # Enables data persistence
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - gitlab-network-1
+  # --- END LocalStack Service --- 
+
+networks:
+  gitlab-network-1:
+    name: gitlab-network-1 # explicitly name the network
+    driver: bridge
+
+volumes:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
+  mailpit-data:
+  gitlab-runner-config:
+  localstack-data:
