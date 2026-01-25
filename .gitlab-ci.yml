@@ -83,17 +83,6 @@ cleanup_dev:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-# Cleanup job that only runs if Dev deployment fails
-cleanup_dev:
-  stage: deploy_dev
-  image: amazon/aws-cli
-  needs: ["deploy_to_dev"]
-  when: on_failure
-  script:
-    - aws --endpoint-url=http://aws-local:4566 s3 rb s3://my-app-bucket-dev --force
-  rules:
-    - if: $CI_COMMIT_BRANCH
-
 deploy_to_qa:
   <<: *deploy_template
   stage: deploy_qa
