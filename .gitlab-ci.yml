@@ -61,7 +61,6 @@ build_docker_image:
     - chmod +x ./gitlab-scripts/deploy-app.sh
     - ./gitlab-scripts/deploy-app.sh
 
-
 deploy_to_dev:
   <<: *deploy_template
   stage: deploy_dev
@@ -74,6 +73,17 @@ deploy_to_dev:
     BUCKET_NAME: my-app-bucket-dev
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# Cleanup job that only runs if Dev deployment fails
+cleanup_dev:
+  stage: deploy_dev
+  image: amazon/aws-cli
+  needs: ["deploy_to_dev"]
+  when: on_failure
+  script:
+    - aws --endpoint-url=http://aws-local:4566 s3 rb s3://my-app-bucket-dev --force
+  rules:
     - if: $CI_COMMIT_BRANCH
 
 deploy_to_qa:
@@ -90,7 +100,6 @@ deploy_to_qa:
     - if: $CI_COMMIT_BRANCH == "qa"
     - if: $CI_COMMIT_BRANCH == "main"
 
-
 deploy_to_prod:
   <<: *deploy_template
   stage: deploy_prod
@@ -102,5 +111,5 @@ deploy_to_prod:
     TARGET_ENV: prod
     BUCKET_NAME: my-app-bucket-prod
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"                # Only run on the 'main' branch
-      when: manual                                   # Optional: adds a 'Play' button in UI
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
